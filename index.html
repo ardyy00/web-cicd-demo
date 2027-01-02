@@ -1,23 +1,460 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Demo CI/CD GitHub Actions</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PuncakGear - Rental Alat Pendakian</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <h1>Halo, CI/CD GitHub Berhasil! 🚀</h1>
-        <p>Web statis ini di-deploy secara otomatis menggunakan <strong>GitHub Actions</strong>.</p>
-        <div class="card">
-            <h2>Informasi Tugas</h2>
-            <ul>
-                <li><strong>Status:</strong> Deployed Automatically</li>
-                <li><strong>Platform:</strong> GitHub Pages</li>
-                <li><strong>Versi:</strong> 1.0.0</li>
-            </ul>
-        </div>
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand">Puncak<span>Gear</span></div>
+      <nav>
+        <a href="#katalog">Katalog</a>
+        <a href="#sewa">Form Sewa (<span id="nav-cart-count">0</span>)</a>
+        <a href="#riwayat">Data Penyewaan</a>
+      </nav>
     </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero / Statistik -->
+    <section class="hero">
+      <div>
+        <h1>Sewa Alat Pendakian Lengkap & Terawat</h1>
+        <p>Pilih beberapa alat sekaligus dari katalog untuk masuk ke keranjang sewa di form penyewaan.</p>
+      </div>
+      <div class="stats">
+        <div class="stat-box">
+          <span id="stat-alat">0</span>
+          <small>Jenis Alat</small>
+        </div>
+        <div class="stat-box">
+          <span id="stat-aktif">0</span>
+          <small>Sewa Aktif</small>
+        </div>
+        <div class="stat-box">
+          <span id="stat-selesai">0</span>
+          <small>Dikembalikan</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- Katalog Alat -->
+    <section id="katalog" class="section">
+      <div class="section-header">
+        <h2>Katalog Alat Pendakian</h2>
+        <div class="filters">
+          <button class="filter-btn active" data-cat="semua">Semua</button>
+          <button class="filter-btn" data-cat="tenda">Tenda</button>
+          <button class="filter-btn" data-cat="jaket">Jaket</button>
+          <button class="filter-btn" data-cat="celana">Celana</button>
+          <button class="filter-btn" data-cat="sepatu">Sepatu</button>
+          <button class="filter-btn" data-cat="trekingpoll">Trekingpoll</button>
+          <button class="filter-btn" data-cat="alat masak">Alat Masak</button>
+          <button class="filter-btn" data-cat="sleepingbag">Sleeping Bag</button>
+          <button class="filter-btn" data-cat="carrier">Carrier</button>
+        </div>
+      </div>
+      <div id="catalog-grid" class="catalog-grid"></div>
+    </section>
+
+    <!-- Form CRUD Penyewaan + Keranjang -->
+    <section id="sewa" class="section card">
+      <div class="form-header">
+        <h2 id="form-title">Form Penyewaan Baru</h2>
+        <span class="cart-pill" id="cart-badge">0 barang di keranjang</span>
+      </div>
+
+      <!-- Keranjang Barang yang Dipilih -->
+      <div class="cart-box">
+        <div class="cart-box-header">
+          <h3>Keranjang Sewa</h3>
+          <button type="button" id="clear-cart-btn" class="btn-link hidden">Kosongkan</button>
+        </div>
+        <div id="cart-items" class="cart-items"></div>
+        <p id="cart-empty" class="cart-empty">Belum ada barang di keranjang. Klik tombol <strong>+ Keranjang</strong> pada katalog di atas.</p>
+      </div>
+
+      <form id="rental-form">
+        <input type="hidden" id="edit-id">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="renter-name">Nama Penyewa</label>
+            <input type="text" id="renter-name" placeholder="Contoh: Budi Santoso" required>
+          </div>
+          <div class="form-group">
+            <label for="renter-phone">No. WhatsApp</label>
+            <input type="text" id="renter-phone" placeholder="0812xxxxxxxx" required>
+          </div>
+          <div class="form-group">
+            <label for="start-date">Tanggal Mulai Sewa</label>
+            <input type="date" id="start-date" required>
+          </div>
+          <div class="form-group">
+            <label for="duration">Durasi Sewa (Hari)</label>
+            <input type="number" id="duration" min="1" value="2" required>
+          </div>
+        </div>
+
+        <div class="total-bar">
+          <div>
+            <small id="price-breakdown">Subtotal per hari: Rp 0 × 2 hari</small>
+            <div id="total-price" class="price-display">Rp 0</div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="submit-btn" class="btn primary">Simpan Penyewaan</button>
+            <button type="button" id="cancel-btn" class="btn secondary hidden">Batal Edit</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Data Penyewaan (Read, Search, Update Status, Edit, Delete) -->
+    <section id="riwayat" class="section">
+      <div class="section-header">
+        <h2>Daftar Penyewaan</h2>
+        <input type="text" id="search-input" class="search-box" placeholder="Cari nama penyewa atau alat...">
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Penyewa</th>
+              <th>Barang di Keranjang</th>
+              <th>Mulai / Durasi</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="rental-table-body"></tbody>
+        </table>
+      </div>
+      <p id="empty-state" class="empty-state hidden">Belum ada data penyewaan yang sesuai.</p>
+    </section>
+  </main>
+
+  <script>
+    const catalog = [
+      // Tenda
+      { id: 1, name: 'Tenda Dome 4 Orang', category: 'tenda', price: 45000, desc: 'Double layer, waterproof, pasak & frame lengkap.' },
+      { id: 2, name: 'Tenda Ultralight 2 Orang', category: 'tenda', price: 35000, desc: 'Ringan dan ringkas untuk pendakian cepat.' },
+      // Jaket
+      { id: 3, name: 'Jaket Gunung Waterproof', category: 'jaket', price: 25000, desc: 'Tahan angin & hujan ringan, dilengkapi hoodie.' },
+      { id: 4, name: 'Jaket Polar / Fleece', category: 'jaket', price: 20000, desc: 'Lapisan dalam hangat untuk suhu malam pegunungan.' },
+      // Celana
+      { id: 5, name: 'Celana Quickdry Gunung', category: 'celana', price: 15000, desc: 'Cepat kering, ringan, dan lentur saat mendaki.' },
+      { id: 6, name: 'Celana Waterproof / Hujan', category: 'celana', price: 18000, desc: 'Melindungi kaki dari angin kencang dan air hujan.' },
+      // Sepatu
+      { id: 7, name: 'Sepatu Hiking Mid-Cut', category: 'sepatu', price: 35000, desc: 'Sol anti-slip, menopang pergelangan kaki dengan baik.' },
+      { id: 8, name: 'Sepatu Trail Running', category: 'sepatu', price: 30000, desc: 'Ringan dan fleksibel untuk jalur tanah maupun batuan.' },
+      // Trekingpoll
+      { id: 9, name: 'Trekingpoll Karbon (1 pcs)', category: 'trekingpoll', price: 12000, desc: 'Super ringan, bisa diatur panjangnya sesuai kebutuhan.' },
+      { id: 10, name: 'Trekingpoll Aluminium (Sepasang)', category: 'trekingpoll', price: 20000, desc: 'Kokoh dengan pegangan busa anti-slip.' },
+      // Alat Masak
+      { id: 11, name: 'Kompor Windproof + Nesting Set', category: 'alat masak', price: 25000, desc: 'Lengkap dengan panci, wajan mini, dan pemantik.' },
+      { id: 12, name: 'Gas Hi-Cook Portable', category: 'alat masak', price: 10000, desc: 'Tabung gas standar untuk kompor gunung.' },
+      // Sleeping Bag
+      { id: 13, name: 'Sleeping Bag Mummy', category: 'sleepingbag', price: 15000, desc: 'Lapisan thermal hangat untuk suhu ekstrem.' },
+      { id: 14, name: 'Sleeping Bag Tikar', category: 'sleepingbag', price: 12000, desc: 'Nyaman dan bisa dibuka lebar menjadi selimut.' },
+      // Carrier
+      { id: 15, name: 'Carrier 60L + Rain Cover', category: 'carrier', price: 30000, desc: 'Back system nyaman, cocok untuk pendakian 2-3 hari.' },
+      { id: 16, name: 'Daypack 30L + Rain Cover', category: 'carrier', price: 20000, desc: 'Ringkas untuk tektok atau pendakian singkat.' }
+    ];
+
+    let rentals = JSON.parse(localStorage.getItem('puncakgear_rentals_v2')) || [];
+    let cart = []; // Array of { id, name, price, qty }
+    let activeCategory = 'semua';
+
+    const catalogGrid = document.getElementById('catalog-grid');
+    const cartItemsEl = document.getElementById('cart-items');
+    const cartEmptyEl = document.getElementById('cart-empty');
+    const cartBadgeEl = document.getElementById('cart-badge');
+    const navCartCountEl = document.getElementById('nav-cart-count');
+    const clearCartBtn = document.getElementById('clear-cart-btn');
+
+    const form = document.getElementById('rental-form');
+    const formTitle = document.getElementById('form-title');
+    const editIdInput = document.getElementById('edit-id');
+    const nameInput = document.getElementById('renter-name');
+    const phoneInput = document.getElementById('renter-phone');
+    const startDateInput = document.getElementById('start-date');
+    const durationInput = document.getElementById('duration');
+    const priceBreakdownEl = document.getElementById('price-breakdown');
+    const totalPriceEl = document.getElementById('total-price');
+    const submitBtn = document.getElementById('submit-btn');
+    const cancelBtn = document.getElementById('cancel-btn');
+    const searchInput = document.getElementById('search-input');
+    const tableBody = document.getElementById('rental-table-body');
+    const emptyState = document.getElementById('empty-state');
+
+    function formatRupiah(num) {
+      return 'Rp ' + num.toLocaleString('id-ID');
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function renderCatalog() {
+      const filtered = activeCategory === 'semua'
+        ? catalog
+        : catalog.filter(item => item.category === activeCategory);
+
+      catalogGrid.innerHTML = filtered.map(item => {
+        const inCart = cart.find(c => c.id === item.id);
+        return `
+          <article class="gear-card">
+            <span class="tag">${item.category}</span>
+            <h3>${item.name}</h3>
+            <p>${item.desc}</p>
+            <div class="gear-footer">
+              <strong>${formatRupiah(item.price)}<span>/hari</span></strong>
+              <button class="btn-small" onclick="addToCart(${item.id})">
+                ${inCart ? `+ Keranjang (${inCart.qty})` : '+ Keranjang'}
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      document.getElementById('stat-alat').textContent = catalog.length;
+    }
+
+    function addToCart(id) {
+      const product = catalog.find(item => item.id === id);
+      if (!product) return;
+
+      const existing = cart.find(c => c.id === id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ id: product.id, name: product.name, price: product.price, qty: 1 });
+      }
+      renderCart();
+      renderCatalog();
+    }
+
+    function updateCartQty(id, delta) {
+      const item = cart.find(c => c.id === id);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) {
+        cart = cart.filter(c => c.id !== id);
+      }
+      renderCart();
+      renderCatalog();
+    }
+
+    function removeFromCart(id) {
+      cart = cart.filter(c => c.id !== id);
+      renderCart();
+      renderCatalog();
+    }
+
+    function clearCart() {
+      cart = [];
+      renderCart();
+      renderCatalog();
+    }
+
+    function renderCart() {
+      const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+      cartBadgeEl.textContent = `${totalQty} barang di keranjang`;
+      navCartCountEl.textContent = totalQty;
+
+      cartEmptyEl.classList.toggle('hidden', cart.length > 0);
+      clearCartBtn.classList.toggle('hidden', cart.length === 0);
+
+      cartItemsEl.innerHTML = cart.map(item => `
+        <div class="cart-item">
+          <div class="cart-item-info">
+            <strong>${escapeHtml(item.name)}</strong>
+            <small>${formatRupiah(item.price)}/hari × ${item.qty} = ${formatRupiah(item.price * item.qty)}/hari</small>
+          </div>
+          <div class="cart-item-controls">
+            <button type="button" class="qty-btn" onclick="updateCartQty(${item.id}, -1)">-</button>
+            <span>${item.qty}</span>
+            <button type="button" class="qty-btn" onclick="updateCartQty(${item.id}, 1)">+</button>
+            <button type="button" class="btn-remove" onclick="removeFromCart(${item.id})">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+
+      calculateTotal();
+    }
+
+    function calculateTotal() {
+      const subtotalPerDay = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const duration = Math.max(1, Number(durationInput.value) || 1);
+      const total = subtotalPerDay * duration;
+
+      priceBreakdownEl.textContent = `Subtotal per hari: ${formatRupiah(subtotalPerDay)} × ${duration} hari`;
+      totalPriceEl.textContent = formatRupiah(total);
+      return total;
+    }
+
+    function saveRentals() {
+      localStorage.setItem('puncakgear_rentals_v2', JSON.stringify(rentals));
+      renderRentals();
+    }
+
+    function renderRentals() {
+      const keyword = searchInput.value.toLowerCase();
+      const filtered = rentals.filter(r => {
+        const itemsText = r.items.map(i => i.name).join(' ').toLowerCase();
+        return r.name.toLowerCase().includes(keyword) || itemsText.includes(keyword);
+      });
+
+      tableBody.innerHTML = '';
+      emptyState.classList.toggle('hidden', filtered.length > 0);
+
+      filtered.forEach(r => {
+        const itemsList = r.items
+          .map(i => `<li>${escapeHtml(i.name)} <strong>(×${i.qty})</strong></li>`)
+          .join('');
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>
+            <strong>${escapeHtml(r.name)}</strong><br>
+            <small class="muted">${escapeHtml(r.phone)}</small>
+          </td>
+          <td><ul class="table-items">${itemsList}</ul></td>
+          <td>${r.startDate}<br><small class="muted">${r.duration} hari</small></td>
+          <td><strong>${formatRupiah(r.total)}</strong></td>
+          <td>
+            <button class="status-badge ${r.status}" onclick="toggleStatus(${r.id})">
+              ${r.status === 'aktif' ? 'Disewa' : 'Kembali'}
+            </button>
+          </td>
+          <td>
+            <div class="action-group">
+              <button class="btn-icon edit" onclick="startEdit(${r.id})">Edit</button>
+              <button class="btn-icon delete" onclick="deleteRental(${r.id})">Hapus</button>
+            </div>
+          </td>
+        `;
+        tableBody.appendChild(tr);
+      });
+
+      document.getElementById('stat-aktif').textContent = rentals.filter(r => r.status === 'aktif').length;
+      document.getElementById('stat-selesai').textContent = rentals.filter(r => r.status === 'selesai').length;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (cart.length === 0) {
+        alert('Keranjang masih kosong! Pilih minimal 1 barang dari katalog.');
+        document.getElementById('katalog').scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+
+      const duration = Math.max(1, Number(durationInput.value));
+      const subtotalPerDay = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const total = subtotalPerDay * duration;
+      const editId = editIdInput.value;
+
+      if (editId) {
+        rentals = rentals.map(r => r.id === Number(editId)
+          ? {
+              ...r,
+              name: nameInput.value.trim(),
+              phone: phoneInput.value.trim(),
+              startDate: startDateInput.value,
+              duration,
+              items: cart.map(i => ({ ...i })),
+              total
+            }
+          : r
+        );
+      } else {
+        rentals.unshift({
+          id: Date.now(),
+          name: nameInput.value.trim(),
+          phone: phoneInput.value.trim(),
+          startDate: startDateInput.value,
+          duration,
+          items: cart.map(i => ({ ...i })),
+          total,
+          status: 'aktif'
+        });
+      }
+
+      resetForm();
+      saveRentals();
+    });
+
+    function startEdit(id) {
+      const r = rentals.find(item => item.id === id);
+      if (!r) return;
+      editIdInput.value = r.id;
+      nameInput.value = r.name;
+      phoneInput.value = r.phone;
+      startDateInput.value = r.startDate;
+      durationInput.value = r.duration;
+      cart = r.items.map(i => ({ ...i }));
+
+      renderCart();
+      renderCatalog();
+
+      formTitle.textContent = 'Edit Data Penyewaan';
+      submitBtn.textContent = 'Simpan Perubahan';
+      cancelBtn.classList.remove('hidden');
+      document.getElementById('sewa').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function resetForm() {
+      form.reset();
+      editIdInput.value = '';
+      cart = [];
+      durationInput.value = 2;
+      formTitle.textContent = 'Form Penyewaan Baru';
+      submitBtn.textContent = 'Simpan Penyewaan';
+      cancelBtn.classList.add('hidden');
+      renderCart();
+      renderCatalog();
+    }
+
+    function toggleStatus(id) {
+      rentals = rentals.map(r =>
+        r.id === id ? { ...r, status: r.status === 'aktif' ? 'selesai' : 'aktif' } : r
+      );
+      saveRentals();
+    }
+
+    function deleteRental(id) {
+      if (confirm('Hapus data penyewaan ini?')) {
+        rentals = rentals.filter(r => r.id !== id);
+        if (Number(editIdInput.value) === id) resetForm();
+        saveRentals();
+      }
+    }
+
+    // Event Listeners
+    clearCartBtn.addEventListener('click', clearCart);
+    cancelBtn.addEventListener('click', resetForm);
+    durationInput.addEventListener('input', calculateTotal);
+    searchInput.addEventListener('input', renderRentals);
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeCategory = btn.dataset.cat;
+        renderCatalog();
+      });
+    });
+
+    // Inisialisasi
+    renderCatalog();
+    renderCart();
+    renderRentals();
+  </script>
 </body>
 </html>
